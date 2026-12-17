@@ -116,6 +116,7 @@ CI_REQUIRED_IGNORES = (
     "--ignore=test/providers/test_kiro_cli_integration.py",
     "--ignore=test/e2e",
 )
+CI_PYTHON311_NO_COV = "${{ matrix.python-version == '3.11' && '--no-cov' || '' }}"
 
 
 def _ci_spec() -> dict:
@@ -575,11 +576,14 @@ class TestQuotedCommandsAreReal:
         """
         output_only = {"--cov-report=xml", "-v", "--durations=25"}
         command = _unit_tests_pytest_command()
+        assert CI_PYTHON311_NO_COV in command
         start = command.index("uv run pytest")
         joined = command[start:].replace("\\\n", " ")  # shell line continuations
+        joined = joined.replace(CI_PYTHON311_NO_COV, "")
         ci_tokens = [t for t in shlex.split(joined) if t not in output_only]
         rows = [runs for first, runs, _ in _gate_map_rows() if first.startswith("**Unit Tests**")]
         assert len(rows) == 1, f"expected one Unit Tests row, found {len(rows)}"
+        assert "--no-cov" in rows[0] and "3.11" in rows[0]
         quoted = re.search(r"`([^`]+)`", rows[0])
         assert quoted, "the Unit Tests row no longer quotes a command"
         row_tokens = shlex.split(quoted.group(1))

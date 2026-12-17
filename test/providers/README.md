@@ -123,7 +123,7 @@ The project includes multiple GitHub Actions workflows that run on pull requests
 
 ### Comprehensive Workflow (`ci.yml`)
 Runs **all tests** in `test/` (excluding provider integration tests), plus security scanning:
-- **Unit tests**: Python 3.11, 3.12 matrix with coverage
+- **Unit tests**: Python 3.11, 3.12 matrix; coverage is collected only on 3.12
 - **Code quality**: black, isort, mypy
 - **Security scan**: Trivy vulnerability scanner (CRITICAL/HIGH)
 - **Dependency review**: License and vulnerability checks on PRs
