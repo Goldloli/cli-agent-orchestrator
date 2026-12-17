@@ -20,6 +20,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
@@ -42,6 +43,11 @@ def _ci_coverage_invocations() -> list[str]:
     return [b for b in blocks if re.search(r"--cov=src/cli_agent_orchestrator(?:\s|\\)", b)]
 
 
+def _unit_test_steps() -> list[dict]:
+    workflow = yaml.safe_load(CI_WORKFLOW.read_text())
+    return workflow["jobs"]["test"]["steps"]
+
+
 class TestBranchCoverageIsCollected:
     def test_pyproject_addopts_requests_branch_data(self):
         assert "--cov-branch" in _addopts(), (
@@ -58,6 +64,18 @@ class TestBranchCoverageIsCollected:
         )
         missing = [i.splitlines()[0] for i in invocations if "--cov-branch" not in i]
         assert not missing, f"these CI coverage runs collect no branch data: {missing}"
+
+    def test_python_311_skips_duplicate_coverage_collection(self):
+        steps = _unit_test_steps()
+        tests = next(step for step in steps if "uv run pytest test/" in step.get("run", ""))
+        assert "${{ matrix.python-version == '3.11' && '--no-cov' || '' }}" in tests["run"]
+
+        codecov = next(step for step in steps if step.get("name") == "Upload coverage to Codecov")
+        ratchet = next(
+            step for step in steps if step.get("name") == "Upload coverage ratchet report"
+        )
+        assert codecov["if"] == "matrix.python-version == '3.12'"
+        assert ratchet["if"] == "matrix.python-version == '3.12'"
 
 
 class TestFloorsStaySeparate:

@@ -129,7 +129,7 @@ jobs:
         if: matrix.python-version == '3.12'
         uses: ./.github/actions/install-trivy
 
-      - name: Run unit tests with coverage
+      - name: Run unit tests
         # CAO_MUST_RUN names the assurance gates this leg owns; a `must_run`
         # test for a listed gate that skips or gets deselected fails the session
         # instead of passing silently (see test/_must_run.py). Only the 3.12 leg
@@ -154,9 +154,12 @@ jobs:
             --cov-report=json \
             --cov-fail-under=80 \
             --cov-report=term-missing \
+            ${{ matrix.python-version == '3.11' && '--no-cov' || '' }} \
             -n logical --dist loadgroup \
             --durations=25 \
             -v
+        # The 3.11 leg overrides addopts with --no-cov; only 3.12 collects and
+        # publishes coverage. This avoids collecting the same package data twice.
         # `-n logical --dist loadgroup` (#1408, #1726): pytest-xdist runs the suite
         # on one worker per LOGICAL CPU. `-n auto` counts physical cores when psutil
         # is installed (CAO depends on it), so on the 4-vCPU public ubuntu-latest
@@ -179,6 +182,7 @@ jobs:
         # number -- do not drop the branch data, and do not touch the line floor.
 
       - name: Upload coverage to Codecov
+        if: matrix.python-version == '3.12'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           file: ./coverage.xml
